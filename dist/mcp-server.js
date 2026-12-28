@@ -26398,7 +26398,7 @@ var plugin_default = {
   name: "stats-antigravity",
   displayName: "Stats",
   version: "0.1.0",
-  description: "Local Antigravity usage analytics with sessions, projects, tokens, telemetry, and estimated API cost using dynamic pricing.",
+  description: "stats-antigravity tracks local Antigravity sessions, projects, tokens, telemetry, and estimated API cost using OpenRouter and LiteLLM catalogs, bundled seed prices, and manual overrides.",
   logo: "assets/logo.svg",
   author: {
     name: "Samuele Lucariello",
