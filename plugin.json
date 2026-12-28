@@ -1,0 +1,22 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "stats-antigravity",
+  "displayName": "Stats",
+  "version": "0.1.0",
+  "description": "stats-antigravity tracks local Antigravity sessions, projects, tokens, telemetry, and estimated API cost using OpenRouter and LiteLLM catalogs, bundled seed prices, and manual overrides.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Samuele Lucariello",
+    "url": "https://github.com/Fancazista"
+  },
+  "homepage": "https://github.com/Fancazista/stats-antigravity",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fancazista/stats-antigravity.git"
+  },
+  "suggestedPrompts": [
+    "Open my Antigravity usage stats dashboard",
+    "Show token usage and estimated API cost by model",
+    "Summarize top projects and recent session reliability"
+  ]
+}

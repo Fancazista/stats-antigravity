@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+type: software
+title: "stats-antigravity"
+abstract: "stats-antigravity tracks local Antigravity sessions, projects, tokens, telemetry, and estimated API cost using OpenRouter and LiteLLM catalogs, bundled seed prices, and manual overrides."
+authors:
+  - family-names: "Lucariello"
+    given-names: "Samuele"
+    alias: "Fancazista"
+version: "0.1.0"
+date-released: "2026-12-28"
+license: MIT
+repository-code: "https://github.com/Fancazista/stats-antigravity"
+url: "https://github.com/Fancazista/stats-antigravity"
+keywords:
+  - antigravity
+  - mcp
+  - analytics
+  - usage-tracking
+  - bun
+  - sqlite

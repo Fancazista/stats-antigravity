@@ -1,0 +1,38 @@
+{
+  "name": "@stats-antigravity/ui",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Samuele Lucariello",
+  "homepage": "https://github.com/Fancazista/stats-antigravity",
+  "bugs": {
+    "url": "https://github.com/Fancazista/stats-antigravity/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fancazista/stats-antigravity.git",
+    "directory": "packages/ui"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "vite build && bun -e \"import fs from 'node:fs'; import path from 'node:path'; const out = path.resolve('../../dist'); if (!fs.existsSync(out)) fs.mkdirSync(out, { recursive: true }); fs.copyFileSync(path.resolve('dist/index.html'), path.join(out, 'app.html'));\"",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@stats-antigravity/core": "workspace:*",
+    "@stats-antigravity/mcp-server": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.2.0"
+  }
+}

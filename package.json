@@ -1,0 +1,47 @@
+{
+  "name": "stats-antigravity",
+  "private": true,
+  "version": "0.1.0",
+  "description": "stats-antigravity tracks local Antigravity sessions, projects, tokens, telemetry, and estimated API cost using OpenRouter and LiteLLM catalogs, bundled seed prices, and manual overrides.",
+  "license": "MIT",
+  "author": "Samuele Lucariello",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fancazista/stats-antigravity.git"
+  },
+  "homepage": "https://github.com/Fancazista/stats-antigravity",
+  "bugs": {
+    "url": "https://github.com/Fancazista/stats-antigravity/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "agy",
+    "plugin",
+    "mcp",
+    "analytics",
+    "telemetry",
+    "tokens",
+    "usage",
+    "bun"
+  ],
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "bun run build:ui && bun run build:server",
+    "build:ui": "bun run --cwd packages/ui build",
+    "build:server": "bun build packages/mcp-server/src/server.ts --target=bun --outfile=dist/mcp-server.js",
+    "typecheck": "tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/mcp-server/tsconfig.json && tsc --noEmit -p packages/ui/tsconfig.json",
+    "test": "bun test",
+    "check": "bun run typecheck && bun test && bun run build",
+    "verify:mcp": "bun .agents/skills/verify-stats-antigravity/scripts/mcp-driver.ts",
+    "verify:formal": "bunx tla .agents/skills/verify-incremental-sync/IncrementalSync.tla -config .agents/skills/verify-incremental-sync/IncrementalSync.cfg -noTE",
+    "verify:release": "bun scripts/verify-release.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2"
+  }
+}

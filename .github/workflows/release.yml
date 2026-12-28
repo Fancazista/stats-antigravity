@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Verify tag matches plugin version
+        run: bun run verify:release
+
+      - name: Package release archive and checksum
+        run: |
+          set -euo pipefail
+          archive="stats-antigravity-${GITHUB_REF_NAME}.zip"
+          allowlist=(
+            plugin.json
+            mcp_config.json
+            assets
+            dist
+            README.md
+            LICENSE
+            SECURITY.md
+            CITATION.cff
+          )
+          for entry in "${allowlist[@]}"; do
+            if [ ! -e "$entry" ]; then
+              echo "Missing release allowlist entry: $entry" >&2
+              exit 1
+            fi
+          done
+          rm -f "$archive" "${archive}.sha256"
+          zip -r "$archive" "${allowlist[@]}"
+          sha256sum "$archive" > "${archive}.sha256"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            stats-antigravity-${{ github.ref_name }}.zip
+            stats-antigravity-${{ github.ref_name }}.zip.sha256

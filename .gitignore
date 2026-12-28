@@ -1,0 +1,12 @@
+packages/ui/dist/
+node_modules/
+.worktrees/
+.DS_Store
+*.log
+*.db
+*.db-shm
+*.db-wal
+Program_TTrace_*
+*.bin
+.agents/hooks/state/
+.agents/skills/verify-*/artifacts/

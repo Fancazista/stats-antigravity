@@ -1,0 +1,28 @@
+{
+  "name": "@stats-antigravity/mcp-server",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Samuele Lucariello",
+  "homepage": "https://github.com/Fancazista/stats-antigravity",
+  "bugs": {
+    "url": "https://github.com/Fancazista/stats-antigravity/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fancazista/stats-antigravity.git",
+    "directory": "packages/mcp-server"
+  },
+  "type": "module",
+  "exports": {
+    "./contract": "./src/contract.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@stats-antigravity/core": "workspace:*",
+    "zod": "^4.2.0"
+  }
+}
