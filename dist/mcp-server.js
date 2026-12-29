@@ -24718,6 +24718,7 @@ function queryFilteredErrorRows(db, filter, summariesDbFiles, allowedSessionIds)
 }
 function buildDailyModelsTools(rows, errorRows, getResolution, tzOffsetMinutes) {
   const sessionSet = new Set;
+  const subagentSessionSet = new Set;
   const tokens = emptyTokens();
   const unpricedTokens = emptyTokens();
   const unpricedModelSet = new Set;
@@ -24730,6 +24731,7 @@ function buildDailyModelsTools(rows, errorRows, getResolution, tzOffsetMinutes) 
   let minDay = null;
   let maxDay = null;
   const dailyMap = new Map;
+  const dailyModelMap = new Map;
   const modelMap = new Map;
   const toolMap = new Map;
   const surfaceMap = new Map;
@@ -24750,6 +24752,9 @@ function buildDailyModelsTools(rows, errorRows, getResolution, tzOffsetMinutes) 
   };
   for (const row of rows) {
     sessionSet.add(row.conversation_id);
+    if (row.session_kind === "subagent") {
+      subagentSessionSet.add(row.conversation_id);
+    }
     addTokens(tokens, row.input_tokens, row.cache_read_tokens, row.output_tokens);
     thinkingChars += row.thinking_chars;
     mediaCount += row.media_count;
@@ -24783,12 +24788,27 @@ function buildDailyModelsTools(rows, errorRows, getResolution, tzOffsetMinutes) 
     dayEntry.costMicros += turnCost;
     let modelEntry = modelMap.get(row.model);
     if (!modelEntry) {
-      modelEntry = { turns: 0, tokens: emptyTokens(), costMicros: 0, resolution };
+      modelEntry = {
+        turns: 0,
+        sessions: new Set,
+        tokens: emptyTokens(),
+        costMicros: 0,
+        resolution
+      };
       modelMap.set(row.model, modelEntry);
     }
     modelEntry.turns += 1;
+    modelEntry.sessions.add(row.conversation_id);
     addTokens(modelEntry.tokens, row.input_tokens, row.cache_read_tokens, row.output_tokens);
     modelEntry.costMicros += turnCost;
+    const dmKey = `${day}\x00${row.model}`;
+    let dmEntry = dailyModelMap.get(dmKey);
+    if (!dmEntry) {
+      dmEntry = { day, model: row.model, tokens: 0, costMicros: 0 };
+      dailyModelMap.set(dmKey, dmEntry);
+    }
+    dmEntry.tokens += row.input_tokens + row.cache_read_tokens + row.output_tokens;
+    dmEntry.costMicros += turnCost;
     let surfaceEntry = surfaceMap.get(row.surface);
     if (!surfaceEntry) {
       surfaceEntry = {
@@ -24839,9 +24859,16 @@ function buildDailyModelsTools(rows, errorRows, getResolution, tzOffsetMinutes) 
     errors: entry.errors,
     nonZeroExits: entry.nonZeroExits
   }));
+  const dailyByModel = [...dailyModelMap.values()].sort((a, b) => a.day.localeCompare(b.day) || b.costMicros - a.costMicros || b.tokens - a.tokens).map((entry) => ({
+    day: entry.day,
+    model: asModelId(entry.model),
+    tokens: entry.tokens,
+    costMicros: asUsdMicros(entry.costMicros)
+  }));
   const models = [...modelMap.entries()].sort(([, a], [, b]) => totalTokenCount(b.tokens) - totalTokenCount(a.tokens) || b.turns - a.turns).map(([model, entry]) => ({
     model: asModelId(model),
     turns: entry.turns,
+    sessions: entry.sessions.size,
     tokens: entry.tokens,
     costMicros: asUsdMicros(entry.costMicros),
     resolution: entry.resolution
@@ -24860,6 +24887,7 @@ function buildDailyModelsTools(rows, errorRows, getResolution, tzOffsetMinutes) 
   }));
   return {
     daily,
+    dailyByModel,
     models,
     tools,
     surfaces,
@@ -24876,7 +24904,8 @@ function buildDailyModelsTools(rows, errorRows, getResolution, tzOffsetMinutes) 
     nonZeroExitCount,
     minDay,
     maxDay,
-    sessionSet
+    sessionSet,
+    subagentSessionSet
   };
 }
 
@@ -24946,6 +24975,7 @@ function queryOverview(db, pricing, summariesDbFiles, filter, indexedAt, indexDu
   }
   return {
     totalSessions: agg.sessionSet.size,
+    subagentSessions: agg.subagentSessionSet.size,
     totalTurns: rows.length,
     totalErrors: agg.totalErrors,
     nonZeroExitCount: agg.nonZeroExitCount,
@@ -24966,6 +24996,7 @@ function queryOverview(db, pricing, summariesDbFiles, filter, indexedAt, indexDu
     },
     dateRange: { from: agg.minDay, to: agg.maxDay },
     daily: agg.daily,
+    dailyByModel: agg.dailyByModel,
     models: agg.models,
     tools: agg.tools,
     surfaces: agg.surfaces,
@@ -26561,9 +26592,16 @@ var dailyPointSchema = object2({
   errors: number2(),
   nonZeroExits: number2()
 });
+var dailyModelPointSchema = object2({
+  day: string2(),
+  model: modelIdSchema,
+  tokens: number2(),
+  costMicros: usdMicrosSchema
+});
 var modelBreakdownSchema = object2({
   model: modelIdSchema,
   turns: number2(),
+  sessions: number2(),
   tokens: tokenUsageSchema,
   costMicros: usdMicrosSchema,
   resolution: priceResolutionSchema
@@ -26606,6 +26644,7 @@ var pricingStatusSchema = object2({
 });
 var overviewResultSchema = object2({
   totalSessions: number2(),
+  subagentSessions: number2(),
   totalTurns: number2(),
   totalErrors: number2(),
   nonZeroExitCount: number2(),
@@ -26622,6 +26661,7 @@ var overviewResultSchema = object2({
     to: string2().nullable()
   }),
   daily: array(dailyPointSchema),
+  dailyByModel: array(dailyModelPointSchema),
   models: array(modelBreakdownSchema),
   tools: array(toolBreakdownSchema),
   surfaces: array(surfaceBreakdownSchema),

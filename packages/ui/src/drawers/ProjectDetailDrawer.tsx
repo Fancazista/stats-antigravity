@@ -94,27 +94,26 @@ export function ProjectDetailDrawer({
               <div className="meta-grid">
                 <div className="meta-item">
                   <div className="meta-label">Total tokens</div>
-                  <div className="meta-value num">
-                    {formatTokens(totalTokens(project.tokens))} (input {formatTokens(project.tokens.input)},
-                    cache {formatTokens(project.tokens.cacheRead)}, output{' '}
-                    {formatTokens(project.tokens.output)})
+                  <div className="meta-value num">{formatTokens(totalTokens(project.tokens))}</div>
+                  <div className="meta-sub num">
+                    Input {formatTokens(project.tokens.input)}, cache{' '}
+                    {formatTokens(project.tokens.cacheRead)}, output{' '}
+                    {formatTokens(project.tokens.output)}
                   </div>
                 </div>
                 <div className="meta-item">
                   <div className="meta-label">Estimated API cost</div>
-                  <div className="meta-value num">
-                    {formatUsdMicros(project.costMicros)}
-                    {totalTokens(project.unpricedTokens) > 0 && (
-                      <span className="card-subtitle">
-                        {' '}
-                        ({formatTokens(totalTokens(project.unpricedTokens))} unpriced)
-                      </span>
-                    )}
-                  </div>
+                  <div className="meta-value num">{formatUsdMicros(project.costMicros)}</div>
+                  {totalTokens(project.unpricedTokens) > 0 && (
+                    <div className="meta-sub num">
+                      {formatTokens(totalTokens(project.unpricedTokens))} unpriced
+                    </div>
+                  )}
                 </div>
                 <div className="meta-item">
-                  <div className="meta-label">Sessions and turns</div>
-                  <div className="meta-value num">
+                  <div className="meta-label">Sessions</div>
+                  <div className="meta-value num">{formatCount(project.sessions)}</div>
+                  <div className="meta-sub num">
                     {formatCount(project.rootSessions)} root, {formatCount(project.subagentSessions)}{' '}
                     subagents, {formatCount(project.turns)} turns
                   </div>
@@ -127,6 +126,9 @@ export function ProjectDetailDrawer({
                   <div className="meta-item">
                     <div className="meta-label">Excluded tokens</div>
                     <div className="meta-value num">
+                      {formatTokens(project.unattributedTokens + project.checkpointTokens)}
+                    </div>
+                    <div className="meta-sub num">
                       Unattributed {formatTokens(project.unattributedTokens)}, checkpoints{' '}
                       {formatTokens(project.checkpointTokens)}
                     </div>

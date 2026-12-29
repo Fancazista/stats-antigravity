@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
 
+export interface BarSegment {
+  value: number;
+  color: string;
+  title?: string;
+}
+
 export interface BarRow {
   key: string;
   label: string;
@@ -8,6 +14,7 @@ export interface BarRow {
   meta: ReactNode;
   badge?: ReactNode;
   color: string;
+  segments?: BarSegment[];
   mono?: boolean;
   selected?: boolean;
   onClick?: () => void;
@@ -23,6 +30,7 @@ export function HorizontalBars({ rows, emptyText }: { rows: BarRow[]; emptyText:
     <div className="hbar-list">
       {rows.map((row) => {
         const pct = Math.max(2, Math.min(100, (row.value / maxVal) * 100));
+        const segTotal = row.segments?.reduce((acc, s) => acc + Math.max(0, s.value), 0) ?? 0;
         const content = (
           <>
             <div className="hbar-top">
@@ -35,7 +43,24 @@ export function HorizontalBars({ rows, emptyText }: { rows: BarRow[]; emptyText:
               <div className="hbar-meta num">{row.meta}</div>
             </div>
             <div className="hbar-track">
-              <div className="hbar-fill" style={{ width: `${pct}%`, background: row.color }} />
+              {row.segments && segTotal > 0 ? (
+                <div className="hbar-segments" style={{ width: `${pct}%` }}>
+                  {row.segments.map((seg, i) => {
+                    if (seg.value <= 0) return null;
+                    const segPct = (seg.value / segTotal) * 100;
+                    return (
+                      <span
+                        key={i}
+                        className="hbar-segment"
+                        title={seg.title}
+                        style={{ width: `${segPct}%`, background: seg.color }}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="hbar-fill" style={{ width: `${pct}%`, background: row.color }} />
+              )}
             </div>
           </>
         );

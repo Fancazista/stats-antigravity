@@ -50,13 +50,20 @@ function renderFullTurnBody(entry: FullTurnEntry | undefined) {
 interface TurnsPanelProps {
   sessionId: ConversationId;
   turns: SessionDetailTurn[];
+  focusedStepIndex?: number | null;
   onLoadFullTurn: (conversationId: ConversationId, stepIndex: number) => Promise<FullTurnResult>;
 }
 
-export function TurnsPanel({ sessionId, turns, onLoadFullTurn }: TurnsPanelProps) {
+export function TurnsPanel({
+  sessionId,
+  turns,
+  focusedStepIndex = null,
+  onLoadFullTurn,
+}: TurnsPanelProps) {
   const [expandedTurn, setExpandedTurn] = useState<number | null>(null);
   const [fullTurns, setFullTurns] = useState<Map<number, FullTurnEntry>>(() => new Map());
   const mountedRef = useRef(false);
+  const rowRefs = useRef<Map<number, HTMLTableRowElement>>(new Map());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -64,6 +71,12 @@ export function TurnsPanel({ sessionId, turns, onLoadFullTurn }: TurnsPanelProps
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (focusedStepIndex === null) return;
+    const row = rowRefs.current.get(focusedStepIndex);
+    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [focusedStepIndex]);
 
   const handleInspectTurn = async (stepIndex: number) => {
     if (expandedTurn === stepIndex) {
@@ -121,7 +134,13 @@ export function TurnsPanel({ sessionId, turns, onLoadFullTurn }: TurnsPanelProps
             const fullTurnEntry = fullTurns.get(turn.stepIndex);
             return (
               <Fragment key={turn.stepIndex}>
-                <tr>
+                <tr
+                  ref={(el) => {
+                    if (el) rowRefs.current.set(turn.stepIndex, el);
+                    else rowRefs.current.delete(turn.stepIndex);
+                  }}
+                  className={focusedStepIndex === turn.stepIndex ? 'is-focused' : undefined}
+                >
                   <td className="num">{turn.stepIndex}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{formatTimeOnly(turn.createdAt)}</td>
                   <td>

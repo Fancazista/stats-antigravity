@@ -42,6 +42,8 @@ function sampleOverview(overrides?: Partial<OverviewResult>): OverviewResult {
       checkpointTokens: 0,
     },
     daily: [],
+    dailyByModel: [],
+    subagentSessions: 0,
     models: [],
     tools: [],
     surfaces: [],

@@ -183,9 +183,17 @@ const dailyPointSchema = z.object({
   nonZeroExits: z.number(),
 });
 
+const dailyModelPointSchema = z.object({
+  day: z.string(),
+  model: modelIdSchema,
+  tokens: z.number(),
+  costMicros: usdMicrosSchema,
+});
+
 const modelBreakdownSchema = z.object({
   model: modelIdSchema,
   turns: z.number(),
+  sessions: z.number(),
   tokens: tokenUsageSchema,
   costMicros: usdMicrosSchema,
   resolution: priceResolutionSchema,
@@ -236,6 +244,7 @@ export const pricingStatusSchema = z.object({
 
 export const overviewResultSchema = z.object({
   totalSessions: z.number(),
+  subagentSessions: z.number(),
   totalTurns: z.number(),
   totalErrors: z.number(),
   nonZeroExitCount: z.number(),
@@ -252,6 +261,7 @@ export const overviewResultSchema = z.object({
     to: z.string().nullable(),
   }),
   daily: z.array(dailyPointSchema),
+  dailyByModel: z.array(dailyModelPointSchema),
   models: z.array(modelBreakdownSchema),
   tools: z.array(toolBreakdownSchema),
   surfaces: z.array(surfaceBreakdownSchema),

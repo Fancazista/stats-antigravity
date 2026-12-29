@@ -12,6 +12,7 @@ import {
   asConversationId,
   asModelId,
   asUsdMicros,
+  type DailyModelPoint,
   type DailyPoint,
   type EventKind,
   type HeatmapCell,
@@ -512,6 +513,7 @@ export function buildDailyModelsTools(
   tzOffsetMinutes?: number,
 ): {
   daily: DailyPoint[];
+  dailyByModel: DailyModelPoint[];
   models: ModelBreakdown[];
   tools: ToolBreakdown[];
   surfaces: SurfaceBreakdown[];
@@ -529,8 +531,10 @@ export function buildDailyModelsTools(
   minDay: string | null;
   maxDay: string | null;
   sessionSet: Set<string>;
+  subagentSessionSet: Set<string>;
 } {
   const sessionSet = new Set<string>();
+  const subagentSessionSet = new Set<string>();
   const tokens = emptyTokens();
   const unpricedTokens = emptyTokens();
   const unpricedModelSet = new Set<ModelId>();
@@ -554,10 +558,12 @@ export function buildDailyModelsTools(
       nonZeroExits: number;
     }
   >();
+  const dailyModelMap = new Map<string, { day: string; model: string; tokens: number; costMicros: number }>();
   const modelMap = new Map<
     string,
     {
       turns: number;
+      sessions: Set<string>;
       tokens: TokenUsage;
       costMicros: number;
       resolution: ReturnType<typeof getResolution>;
@@ -587,6 +593,9 @@ export function buildDailyModelsTools(
 
   for (const row of rows) {
     sessionSet.add(row.conversation_id);
+    if (row.session_kind === 'subagent') {
+      subagentSessionSet.add(row.conversation_id);
+    }
     addTokens(tokens, row.input_tokens, row.cache_read_tokens, row.output_tokens);
     thinkingChars += row.thinking_chars;
     mediaCount += row.media_count;
@@ -623,12 +632,28 @@ export function buildDailyModelsTools(
 
     let modelEntry = modelMap.get(row.model);
     if (!modelEntry) {
-      modelEntry = { turns: 0, tokens: emptyTokens(), costMicros: 0, resolution };
+      modelEntry = {
+        turns: 0,
+        sessions: new Set(),
+        tokens: emptyTokens(),
+        costMicros: 0,
+        resolution,
+      };
       modelMap.set(row.model, modelEntry);
     }
     modelEntry.turns += 1;
+    modelEntry.sessions.add(row.conversation_id);
     addTokens(modelEntry.tokens, row.input_tokens, row.cache_read_tokens, row.output_tokens);
     modelEntry.costMicros += turnCost;
+
+    const dmKey = `${day}\0${row.model}`;
+    let dmEntry = dailyModelMap.get(dmKey);
+    if (!dmEntry) {
+      dmEntry = { day, model: row.model, tokens: 0, costMicros: 0 };
+      dailyModelMap.set(dmKey, dmEntry);
+    }
+    dmEntry.tokens += row.input_tokens + row.cache_read_tokens + row.output_tokens;
+    dmEntry.costMicros += turnCost;
 
     let surfaceEntry = surfaceMap.get(row.surface);
     if (!surfaceEntry) {
@@ -683,11 +708,21 @@ export function buildDailyModelsTools(
       nonZeroExits: entry.nonZeroExits,
     }));
 
+  const dailyByModel: DailyModelPoint[] = [...dailyModelMap.values()]
+    .sort((a, b) => a.day.localeCompare(b.day) || b.costMicros - a.costMicros || b.tokens - a.tokens)
+    .map((entry) => ({
+      day: entry.day,
+      model: asModelId(entry.model),
+      tokens: entry.tokens,
+      costMicros: asUsdMicros(entry.costMicros),
+    }));
+
   const models: ModelBreakdown[] = [...modelMap.entries()]
     .sort(([, a], [, b]) => totalTokenCount(b.tokens) - totalTokenCount(a.tokens) || b.turns - a.turns)
     .map(([model, entry]) => ({
       model: asModelId(model),
       turns: entry.turns,
+      sessions: entry.sessions.size,
       tokens: entry.tokens,
       costMicros: asUsdMicros(entry.costMicros),
       resolution: entry.resolution,
@@ -714,6 +749,7 @@ export function buildDailyModelsTools(
 
   return {
     daily,
+    dailyByModel,
     models,
     tools,
     surfaces,
@@ -731,5 +767,6 @@ export function buildDailyModelsTools(
     minDay,
     maxDay,
     sessionSet,
+    subagentSessionSet,
   };
 }

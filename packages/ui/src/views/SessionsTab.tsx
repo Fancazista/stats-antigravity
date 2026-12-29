@@ -1,4 +1,3 @@
-import { SESSION_SORT_FIELDS } from '@stats-antigravity/core/shared';
 import type {
   ConversationId,
   SessionRecord,
@@ -13,13 +12,11 @@ import {
   formatTokens,
   formatUsdMicros,
   isUnreadSession,
-  parseEnumOption,
   projectLabel,
   sessionKindLabel,
   surfaceLabel,
   totalTokens,
 } from '../format';
-import { SortIcon } from '../components/Icons';
 import { SortHeader } from '../components/SortHeader';
 
 interface SessionsTabProps {
@@ -33,14 +30,6 @@ interface SessionsTabProps {
   hasActiveFilters: boolean;
   onClearFilters: () => void;
 }
-
-const SORT_OPTIONS: Array<{ field: SessionSortField; label: string }> = [
-  { field: 'lastEventAt', label: 'Last active' },
-  { field: 'tokens', label: 'Tokens' },
-  { field: 'cost', label: 'API cost' },
-  { field: 'turns', label: 'Turns' },
-  { field: 'errors', label: 'Errors' },
-];
 
 export function SessionsTab({
   data,
@@ -109,31 +98,6 @@ export function SessionsTab({
               Title
             </span>
           )}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <select
-            className="filter-select"
-            aria-label="Sort sessions"
-            value={sort}
-            onChange={(e) => {
-              const next = parseEnumOption(SESSION_SORT_FIELDS, e.target.value);
-              if (next) onSortChange(next, sortDir);
-            }}
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.field} value={opt.field}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-label={`Sort direction ${sortDir === 'desc' ? 'descending' : 'ascending'}`}
-            onClick={() => onSortChange(sort, sortDir === 'desc' ? 'asc' : 'desc')}
-          >
-            <SortIcon dir={sortDir} />
-          </button>
         </div>
       </div>
 
@@ -252,17 +216,6 @@ function SessionRow({ session, onSelect }: { session: SessionRecord; onSelect: (
                 : sessionKindLabel(session.sessionKind)}
             </span>
           )}
-          {session.errorCount > 0 && (
-            <span className="badge badge-danger num">
-              {formatCount(session.errorCount)} {session.errorCount === 1 ? 'error' : 'errors'}
-            </span>
-          )}
-          {session.nonZeroExitCount > 0 && (
-            <span className="badge badge-seed num">
-              {formatCount(session.nonZeroExitCount)}{' '}
-              {session.nonZeroExitCount === 1 ? 'exit' : 'exits'}
-            </span>
-          )}
         </div>
         {showPreview && (
           <div className="session-preview" title={session.preview}>
@@ -283,7 +236,24 @@ function SessionRow({ session, onSelect }: { session: SessionRecord; onSelect: (
       <td>
         <span className="badge badge-neutral">{surfaceLabel(session.surface)}</span>
       </td>
-      <td className="align-right num">{formatCount(session.plannerTurns)}</td>
+      <td className="align-right num" style={{ whiteSpace: 'nowrap' }}>
+        <div>{formatCount(session.plannerTurns)}</div>
+        {(session.errorCount > 0 || session.nonZeroExitCount > 0) && (
+          <div className="session-row-flags">
+            {session.errorCount > 0 && (
+              <span className="badge badge-danger num">
+                {formatCount(session.errorCount)} {session.errorCount === 1 ? 'error' : 'errors'}
+              </span>
+            )}
+            {session.nonZeroExitCount > 0 && (
+              <span className="badge badge-seed num">
+                {formatCount(session.nonZeroExitCount)}{' '}
+                {session.nonZeroExitCount === 1 ? 'exit' : 'exits'}
+              </span>
+            )}
+          </div>
+        )}
+      </td>
       <td className="align-right num">{formatTokens(total)}</td>
       <td className="align-right num" style={{ whiteSpace: 'nowrap' }}>
         {session.costMicros === 0 && unpriced > 0 ? (

@@ -119,6 +119,7 @@ export function queryOverview(
 
   return {
     totalSessions: agg.sessionSet.size,
+    subagentSessions: agg.subagentSessionSet.size,
     totalTurns: rows.length,
     totalErrors: agg.totalErrors,
     nonZeroExitCount: agg.nonZeroExitCount,
@@ -139,6 +140,7 @@ export function queryOverview(
     },
     dateRange: { from: agg.minDay, to: agg.maxDay },
     daily: agg.daily,
+    dailyByModel: agg.dailyByModel,
     models: agg.models,
     tools: agg.tools,
     surfaces: agg.surfaces,
