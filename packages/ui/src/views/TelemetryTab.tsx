@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReliabilityResult, TelemetryResult } from '@stats-antigravity/core/types';
 import {
   errorCategoryLabel,
@@ -18,6 +19,8 @@ interface TelemetryTabProps {
 }
 
 export function TelemetryTab({ telemetry, reliability, loading, error }: TelemetryTabProps) {
+  const [section, setSection] = useState<'workflow' | 'reliability'>('workflow');
+
   if (loading && !telemetry && !reliability) {
     return (
       <div className="section-stack">
@@ -39,8 +42,32 @@ export function TelemetryTab({ telemetry, reliability, loading, error }: Telemet
         </div>
       )}
 
-      {telemetry && <WorkflowSection telemetry={telemetry} />}
-      {reliability && <ReliabilitySection reliability={reliability} />}
+      <div
+        className="segmented"
+        role="group"
+        aria-label="Telemetry section"
+        style={{ alignSelf: 'flex-start' }}
+      >
+        <button
+          type="button"
+          className={`segmented-btn ${section === 'workflow' ? 'is-active' : ''}`}
+          aria-pressed={section === 'workflow'}
+          onClick={() => setSection('workflow')}
+        >
+          Workflow
+        </button>
+        <button
+          type="button"
+          className={`segmented-btn ${section === 'reliability' ? 'is-active' : ''}`}
+          aria-pressed={section === 'reliability'}
+          onClick={() => setSection('reliability')}
+        >
+          Reliability
+        </button>
+      </div>
+
+      {section === 'workflow' && telemetry && <WorkflowSection telemetry={telemetry} />}
+      {section === 'reliability' && reliability && <ReliabilitySection reliability={reliability} />}
     </div>
   );
 }
@@ -323,7 +350,7 @@ function ReliabilitySection({ reliability }: { reliability: ReliabilityResult })
   const { latency } = reliability;
 
   return (
-    <section className="section-stack section-divider" style={{ gap: 12 }}>
+    <section className="section-stack" style={{ gap: 12 }}>
       <div className="card-header" style={{ marginBottom: 0 }}>
         <h2 className="section-heading">Reliability</h2>
         <span className="card-subtitle">Errors, exit codes, latency percentiles, and runtime health</span>

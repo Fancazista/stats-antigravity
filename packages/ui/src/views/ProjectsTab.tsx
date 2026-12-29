@@ -9,11 +9,9 @@ import {
   formatRelativeTime,
   formatTokens,
   formatUsdMicros,
-  parseEnumOption,
   projectSourceLabel,
   totalTokens,
 } from '../format';
-import { SortIcon } from '../components/Icons';
 import { SortHeader } from '../components/SortHeader';
 
 const PROJECT_SORT_FIELDS = [
@@ -28,17 +26,6 @@ const PROJECT_SORT_FIELDS = [
 ] as const;
 
 type ProjectSortField = (typeof PROJECT_SORT_FIELDS)[number];
-
-const SORT_OPTIONS: Array<{ field: ProjectSortField; label: string }> = [
-  { field: 'tokens', label: 'Tokens' },
-  { field: 'cost', label: 'API cost' },
-  { field: 'sessions', label: 'Sessions' },
-  { field: 'turns', label: 'Turns' },
-  { field: 'cacheHitRate', label: 'Cache rate' },
-  { field: 'errors', label: 'Errors' },
-  { field: 'lastEventAt', label: 'Last active' },
-  { field: 'name', label: 'Name' },
-];
 
 function sortValue(p: ProjectSummaryRow, field: ProjectSortField): number | string {
   switch (field) {
@@ -105,6 +92,22 @@ export function ProjectsTab({
     return list;
   }, [data, sort, sortDir]);
 
+  const totals = useMemo(() => {
+    let totalTok = 0;
+    let totalCostMicros = 0;
+    let totalErrors = 0;
+    let totalExits = 0;
+    if (data) {
+      for (const p of data.projects) {
+        totalTok += totalTokens(p.tokens);
+        totalCostMicros += p.costMicros;
+        totalErrors += p.errorCount;
+        totalExits += p.nonZeroExitCount;
+      }
+    }
+    return { totalTok, totalCostMicros, totalErrors, totalExits };
+  }, [data]);
+
   if (loading && !data) {
     return (
       <div className="section-stack">
@@ -132,38 +135,37 @@ export function ProjectsTab({
 
   return (
     <div className="section-stack">
+      <div className="metric-strip">
+        <div className="meta-item">
+          <div className="meta-label">Projects</div>
+          <div className="meta-value num">{formatCount(data.totalProjects)}</div>
+        </div>
+        <div className="meta-item">
+          <div className="meta-label">Total tokens</div>
+          <div className="meta-value num">{formatTokens(totals.totalTok)}</div>
+        </div>
+        <div className="meta-item">
+          <div className="meta-label">API cost</div>
+          <div className="meta-value num">{formatUsdMicros(totals.totalCostMicros)}</div>
+        </div>
+        <div className="meta-item">
+          <div className="meta-label">Errors and exits</div>
+          <div className="meta-value num">
+            <span className={totals.totalErrors > 0 ? 'err-text' : undefined}>
+              {formatCount(totals.totalErrors)} errors
+            </span>
+            {', '}
+            <span className={totals.totalExits > 0 ? 'warn-text' : undefined}>
+              {formatCount(totals.totalExits)} exits
+            </span>
+          </div>
+        </div>
+      </div>
+
       <div className="table-toolbar">
         <span className="card-subtitle num">
           {formatCount(data.totalProjects)} {data.totalProjects === 1 ? 'project' : 'projects'}
         </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <select
-            className="filter-select"
-            aria-label="Sort projects"
-            value={sort}
-            onChange={(e) => {
-              const next = parseEnumOption(PROJECT_SORT_FIELDS, e.target.value);
-              if (next) {
-                setSort(next);
-                setSortDir(next === 'name' ? 'asc' : 'desc');
-              }
-            }}
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.field} value={opt.field}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-label={`Sort direction ${sortDir === 'desc' ? 'descending' : 'ascending'}`}
-            onClick={() => setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))}
-          >
-            <SortIcon dir={sortDir} />
-          </button>
-        </div>
       </div>
 
       <div className="table-scroll" style={{ opacity: loading ? 0.65 : 1 }}>

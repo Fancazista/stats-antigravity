@@ -19,9 +19,12 @@ import {
   parseEnumOption,
   resolutionBadge,
 } from '../format';
+import { RefreshIcon } from '../components/Icons';
 
 interface PricingTabProps {
   pricingStatus: PricingStatus;
+  refreshingPrices: boolean;
+  onRefreshPrices: () => void;
   onSaveOverride: (input: PriceOverrideInput) => Promise<void>;
   onExportReport: (format: ExportFormat, scope: ExportScope) => Promise<string>;
 }
@@ -63,10 +66,17 @@ function editorFromRow(model: string, resolution: PriceResolution): EditorState 
   };
 }
 
-export function PricingTab({ pricingStatus, onSaveOverride, onExportReport }: PricingTabProps) {
+export function PricingTab({
+  pricingStatus,
+  refreshingPrices,
+  onRefreshPrices,
+  onSaveOverride,
+  onExportReport,
+}: PricingTabProps) {
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [unpricedOnly, setUnpricedOnly] = useState(false);
 
   const [exportScope, setExportScope] = useState<ExportScope>('overview');
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
@@ -135,15 +145,31 @@ export function PricingTab({ pricingStatus, onSaveOverride, onExportReport }: Pr
 
   const realModels = pricingStatus.models.filter((entry) => !isSentinelModel(entry.model));
   const sentinelModels = pricingStatus.models.filter((entry) => isSentinelModel(entry.model));
+  const unpricedCount = realModels.filter((entry) => entry.resolution.status === 'unpriced').length;
+  const showUnpricedOnly = unpricedOnly && unpricedCount > 0;
+  const visibleRealModels = showUnpricedOnly
+    ? realModels.filter((entry) => entry.resolution.status === 'unpriced')
+    : realModels;
 
   return (
     <div className="section-stack" style={{ gap: 18 }}>
       <div className="section-stack" style={{ gap: 8 }}>
         <div className="card-header" style={{ marginBottom: 0 }}>
           <h3 className="card-title">Catalog status</h3>
-          <span className={`badge ${pricingStatus.isStale ? 'badge-seed' : 'badge-exact'}`}>
-            {pricingStatus.isStale ? 'Stale' : 'Fresh'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className={`badge ${pricingStatus.isStale ? 'badge-seed' : 'badge-exact'}`}>
+              {pricingStatus.isStale ? 'Stale' : 'Fresh'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={refreshingPrices}
+              onClick={onRefreshPrices}
+            >
+              <RefreshIcon spinning={refreshingPrices} />
+              <span>{refreshingPrices ? 'Refreshing...' : 'Refresh prices'}</span>
+            </button>
+          </div>
         </div>
         <div className="status-grid">
           <div className="meta-item">
@@ -192,6 +218,16 @@ export function PricingTab({ pricingStatus, onSaveOverride, onExportReport }: Pr
               USD per 1M tokens. Overrides are saved locally.
             </span>
           </div>
+          {unpricedCount > 0 && (
+            <label className={`toggle-pill ${showUnpricedOnly ? 'is-active' : ''}`}>
+              <input
+                type="checkbox"
+                checked={showUnpricedOnly}
+                onChange={(e) => setUnpricedOnly(e.target.checked)}
+              />
+              <span>Unpriced only ({formatCount(unpricedCount)})</span>
+            </label>
+          )}
         </div>
 
         {pricingStatus.models.length === 0 ? (
@@ -212,7 +248,7 @@ export function PricingTab({ pricingStatus, onSaveOverride, onExportReport }: Pr
                 </tr>
               </thead>
               <tbody>
-                {realModels.map((entry) => {
+                {visibleRealModels.map((entry) => {
                   const badge = resolutionBadge(entry.resolution);
                   const price = entry.resolution.status === 'unpriced' ? null : entry.resolution.price;
                   const isEditing = editor?.model === entry.model;
@@ -351,7 +387,7 @@ export function PricingTab({ pricingStatus, onSaveOverride, onExportReport }: Pr
                   );
                 })}
 
-                {sentinelModels.map((entry) => (
+                {!showUnpricedOnly && sentinelModels.map((entry) => (
                   <tr key={entry.model} className="sentinel-row">
                     <td>
                       <div style={{ fontSize: 12, fontWeight: 500 }}>

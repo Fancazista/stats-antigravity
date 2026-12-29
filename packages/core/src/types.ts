@@ -221,9 +221,17 @@ export interface DailyPoint {
   nonZeroExits: number;
 }
 
+export interface DailyModelPoint {
+  day: string;
+  model: ModelId;
+  tokens: number;
+  costMicros: UsdMicros;
+}
+
 export interface ModelBreakdown {
   model: ModelId;
   turns: number;
+  sessions: number;
   tokens: TokenUsage;
   costMicros: UsdMicros;
   resolution: PriceResolution;
@@ -272,6 +280,7 @@ export interface PricingStatus {
 
 export interface OverviewResult {
   totalSessions: number;
+  subagentSessions: number;
   totalTurns: number;
   totalErrors: number;
   nonZeroExitCount: number;
@@ -285,6 +294,7 @@ export interface OverviewResult {
   cost: CostSummary;
   dateRange: { from: string | null; to: string | null };
   daily: DailyPoint[];
+  dailyByModel: DailyModelPoint[];
   models: ModelBreakdown[];
   tools: ToolBreakdown[];
   surfaces: SurfaceBreakdown[];

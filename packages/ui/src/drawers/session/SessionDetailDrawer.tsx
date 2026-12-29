@@ -54,10 +54,12 @@ export function SessionDetailDrawer({
 }: SessionDetailDrawerProps) {
   const [chartMetric, setChartMetric] = useState<ChartMetric>('tokens');
   const [drawerTab, setDrawerTab] = useState<DrawerTabId>('turns');
+  const [selectedStepIndex, setSelectedStepIndex] = useState<number | null>(null);
 
   const sessionId = detail?.session.id ?? null;
   useEffect(() => {
     setDrawerTab('turns');
+    setSelectedStepIndex(null);
   }, [sessionId]);
 
   const session = detail?.session;
@@ -127,51 +129,53 @@ export function SessionDetailDrawer({
         <>
           <div className="meta-grid">
             <div className="meta-item">
-              <div className="meta-label">Project and environment</div>
+              <div className="meta-label">Project</div>
               <div className="meta-value" title={session.projectId ?? undefined}>
                 {session.projectName || (session.projectId ? projectLabel(session.projectId) : 'None')}
-                {session.environmentName ? `, ${session.environmentName}` : ''}
               </div>
+              {session.environmentName && (
+                <div className="meta-sub">{session.environmentName}</div>
+              )}
             </div>
             <div className="meta-item">
               <div className="meta-label">Tokens</div>
-              <div className="meta-value num">
-                {formatTokens(totalTokens(session.tokens))} (input {formatTokens(session.tokens.input)}, cache{' '}
-                {formatTokens(session.tokens.cacheRead)}, output {formatTokens(session.tokens.output)})
+              <div className="meta-value num">{formatTokens(totalTokens(session.tokens))}</div>
+              <div className="meta-sub num">
+                Input {formatTokens(session.tokens.input)}, cache{' '}
+                {formatTokens(session.tokens.cacheRead)}, output{' '}
+                {formatTokens(session.tokens.output)}
               </div>
             </div>
             <div className="meta-item">
               <div className="meta-label">Estimated API cost</div>
-              <div className="meta-value num">
-                {formatUsdMicros(session.costMicros)}
-                {totalTokens(session.unpricedTokens) > 0 && (
-                  <span className="card-subtitle">
-                    {' '}
-                    ({formatTokens(totalTokens(session.unpricedTokens))} unpriced)
-                  </span>
-                )}
+              <div className="meta-value num">{formatUsdMicros(session.costMicros)}</div>
+              {totalTokens(session.unpricedTokens) > 0 && (
+                <div className="meta-sub num">
+                  {formatTokens(totalTokens(session.unpricedTokens))} unpriced
+                </div>
+              )}
+            </div>
+            <div className="meta-item">
+              <div className="meta-label">Active time</div>
+              <div className="meta-value num">{formatDuration(session.activeMs)}</div>
+              <div className="meta-sub num">
+                Wall {formatDuration(session.wallMs)}, {formatCount(session.idleGapCount)} idle gaps
               </div>
             </div>
             <div className="meta-item">
-              <div className="meta-label">Active and wall time</div>
-              <div className="meta-value num">
-                Active {formatDuration(session.activeMs)}, wall {formatDuration(session.wallMs)},{' '}
-                {formatCount(session.idleGapCount)} idle gaps
-              </div>
-            </div>
-            <div className="meta-item">
-              <div className="meta-label">Thinking and media</div>
-              <div className="meta-value num">
-                {formatCount(session.thinkingChars)} thinking chars, {formatCount(session.mediaCount)} media
+              <div className="meta-label">Thinking</div>
+              <div className="meta-value num">{formatCount(session.thinkingChars)} chars</div>
+              <div className="meta-sub num">
+                {formatCount(session.mediaCount)} media
                 {session.truncatedCount > 0 ? `, ${formatCount(session.truncatedCount)} truncated` : ''}
               </div>
             </div>
             <div className="meta-item">
               <div className="meta-label">Time window</div>
-              <div className="meta-value">
-                {session.firstEventAt ? `${formatDateTime(session.firstEventAt)} to ` : ''}
-                {formatDateTime(session.lastEventAt)}
-              </div>
+              <div className="meta-value">{formatDateTime(session.lastEventAt)}</div>
+              {session.firstEventAt && (
+                <div className="meta-sub">Started {formatDateTime(session.firstEventAt)}</div>
+              )}
             </div>
           </div>
 
@@ -205,7 +209,15 @@ export function SessionDetailDrawer({
                   ariaLabel="Turn chart metric"
                 />
               </div>
-              <TurnChart turns={detail.turns} metric={chartMetric} />
+              <TurnChart
+                turns={detail.turns}
+                metric={chartMetric}
+                selectedStepIndex={selectedStepIndex}
+                onSelectTurn={(stepIndex) => {
+                  setSelectedStepIndex(stepIndex);
+                  setDrawerTab('turns');
+                }}
+              />
             </div>
           )}
 
@@ -224,7 +236,7 @@ export function SessionDetailDrawer({
               type="button"
               role="tab"
               aria-selected={drawerTab === 'subagents'}
-              className={`tab-btn ${drawerTab === 'subagents' ? 'is-active' : ''}`}
+              className={`tab-btn ${drawerTab === 'subagents' ? 'is-active' : subCount === 0 ? 'is-dim' : ''}`}
               onClick={() => setDrawerTab('subagents')}
             >
               <span>Subagents</span>
@@ -234,7 +246,7 @@ export function SessionDetailDrawer({
               type="button"
               role="tab"
               aria-selected={drawerTab === 'chapters'}
-              className={`tab-btn ${drawerTab === 'chapters' ? 'is-active' : ''}`}
+              className={`tab-btn ${drawerTab === 'chapters' ? 'is-active' : chapterEdgeCount === 0 ? 'is-dim' : ''}`}
               onClick={() => setDrawerTab('chapters')}
             >
               <span>Chapters</span>
@@ -244,7 +256,7 @@ export function SessionDetailDrawer({
               type="button"
               role="tab"
               aria-selected={drawerTab === 'artifacts'}
-              className={`tab-btn ${drawerTab === 'artifacts' ? 'is-active' : ''}`}
+              className={`tab-btn ${drawerTab === 'artifacts' ? 'is-active' : artifactTotalCount === 0 ? 'is-dim' : ''}`}
               onClick={() => setDrawerTab('artifacts')}
             >
               <span>Artifacts</span>
@@ -257,6 +269,7 @@ export function SessionDetailDrawer({
               key={session.id}
               sessionId={session.id}
               turns={detail.turns}
+              focusedStepIndex={selectedStepIndex}
               onLoadFullTurn={onLoadFullTurn}
             />
           </div>

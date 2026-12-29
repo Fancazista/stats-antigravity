@@ -1,91 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SessionSortField, SessionSurface } from '@stats-antigravity/core/types';
 import {
   type DatePreset,
   formatCount,
-  formatRelativeTime,
   isSentinelModel,
   totalTokens,
 } from './format';
-import type { ChartMetric } from './charts/chartUtils';
-import { FilterBar } from './components/FilterBar';
-import {
-  CloseIcon,
-  DatabaseIcon,
-  RefreshIcon,
-  StatsMark,
-} from './components/Icons';
+import { CloseIcon, StatsMark } from './components/Icons';
+import { ScopeBar, TAB_FILTER_MODE } from './components/ScopeBar';
+import { SyncMenu } from './components/SyncMenu';
 import { ProjectDetailDrawer } from './drawers/ProjectDetailDrawer';
 import { SessionDetailDrawer } from './drawers/session/SessionDetailDrawer';
 import { type TabId, useDashboardData } from './hooks/useDashboardData';
+import { useFilterState } from './hooks/useFilterState';
 import { type StatsClientHandlers, useStatsClient } from './hooks/useStatsClient';
-import { buildFilter, hasActiveFilterValues } from './mcp/client';
 import { OverviewTab } from './views/OverviewTab';
 import { PricingTab } from './views/PricingTab';
 import { ProjectsTab } from './views/ProjectsTab';
 import { SessionsTab } from './views/SessionsTab';
 import { TelemetryTab } from './views/TelemetryTab';
 
-const SEARCH_DEBOUNCE_MS = 250;
+const DATE_PRESETS: Array<{ id: DatePreset; label: string }> = [
+  { id: '7d', label: '7d' },
+  { id: '30d', label: '30d' },
+  { id: '90d', label: '90d' },
+  { id: 'all', label: 'All' },
+];
 
 export function App() {
   const [tab, setTab] = useState<TabId>('overview');
-  const [chartMetric, setChartMetric] = useState<ChartMetric>('tokens');
-
-  const [datePreset, setDatePreset] = useState<DatePreset>('all');
-  const [surface, setSurface] = useState<SessionSurface | 'all'>('all');
-  const [model, setModel] = useState<string>('');
-  const [projectId, setProjectId] = useState<string>('');
-  const [includeSubagents, setIncludeSubagents] = useState(true);
-  const [includeSideQuestions, setIncludeSideQuestions] = useState(true);
-  const [hasErrors, setHasErrors] = useState(false);
-  const [onlyUnread, setOnlyUnread] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   const [sort, setSort] = useState<SessionSortField>('lastEventAt');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [offset, setOffset] = useState(0);
 
-  const prevSearchRef = useRef(searchInput);
-  useEffect(() => {
-    if (prevSearchRef.current === searchInput) return;
-    prevSearchRef.current = searchInput;
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput);
-      setOffset(0);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  const filterValues = useMemo(
-    () => ({
-      datePreset,
-      surface,
-      model,
-      projectId,
-      includeSubagents,
-      includeSideQuestions,
-      hasErrors,
-      onlyUnread,
-      search: debouncedSearch,
-    }),
-    [
-      datePreset,
-      surface,
-      model,
-      projectId,
-      includeSubagents,
-      includeSideQuestions,
-      hasErrors,
-      onlyUnread,
-      debouncedSearch,
-    ],
-  );
-
-  const filter = useMemo(() => buildFilter(filterValues), [filterValues]);
-  const filterKey = useMemo(() => JSON.stringify(filter), [filter]);
-  const hasActiveFilters = hasActiveFilterValues(filterValues);
+  const filters = useFilterState(() => setOffset(0));
 
   const clientHandlersRef = useRef<StatsClientHandlers>({
     onToolInput: () => {},
@@ -99,8 +48,8 @@ export function App() {
   const data = useDashboardData({
     connected,
     tab,
-    filter,
-    filterKey,
+    filter: filters.filter,
+    filterKey: filters.filterKey,
     sort,
     sortDir,
     offset,
@@ -113,20 +62,6 @@ export function App() {
     onToolResult: data.hydrateOverview,
     onToolError: data.handleInitialError,
     onFallbackFetch: data.fetchCurrentOverview,
-  };
-
-  const clearFilters = () => {
-    setDatePreset('all');
-    setSurface('all');
-    setModel('');
-    setProjectId('');
-    setIncludeSubagents(true);
-    setIncludeSideQuestions(true);
-    setHasErrors(false);
-    setOnlyUnread(false);
-    setSearchInput('');
-    setDebouncedSearch('');
-    setOffset(0);
   };
 
   const handleSortChange = (nextSort: SessionSortField, nextDir: 'asc' | 'desc') => {
@@ -155,17 +90,7 @@ export function App() {
   }
 
   const { overview } = data;
-  const pricing = overview?.pricingStatus;
-  const freshnessText = pricing
-    ? pricing.lastSource
-      ? `${pricing.lastSource}, ${pricing.lastSuccessAt ? formatRelativeTime(pricing.lastSuccessAt) : 'offline'}`
-      : 'Offline'
-    : 'Loading...';
-  const freshnessClass = pricing?.lastError
-    ? 'is-error'
-    : pricing?.isStale || pricing?.lastSource === 'seed'
-      ? 'is-stale'
-      : '';
+  const filterMode = TAB_FILTER_MODE[tab];
 
   const surfaceOptions: SessionSurface[] = overview?.availableSurfaces.length
     ? overview.availableSurfaces
@@ -185,97 +110,33 @@ export function App() {
             <StatsMark />
           </div>
           <h1 className="app-title">Stats</h1>
-          <span
-            className={`freshness-pill ${freshnessClass}`}
-            title={
-              pricing?.lastError
-                ? `Pricing failed. ${pricing.lastError}`
-                : pricing?.lastSuccessAt
-                  ? `Updated ${pricing.lastSuccessAt}`
-                  : 'Using seed prices'
-            }
-          >
-            <span className="freshness-dot" />
-            <span>{freshnessText}</span>
-          </span>
         </div>
 
         <div className="header-actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={!connected || data.refreshingPrices}
-            onClick={data.handleRefreshPrices}
-          >
-            <RefreshIcon spinning={data.refreshingPrices} />
-            <span>{data.refreshingPrices ? 'Refreshing...' : 'Refresh prices'}</span>
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={!connected || data.reindexing}
-            onClick={data.handleReindex}
-          >
-            <DatabaseIcon spinning={data.reindexing} />
-            <span>{data.reindexing ? 'Indexing...' : 'Reindex'}</span>
-          </button>
+          <div className="segmented" role="group" aria-label="Date range">
+            {DATE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`segmented-btn ${filters.values.datePreset === preset.id ? 'is-active' : ''}`}
+                onClick={() => filters.setDatePreset(preset.id)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <SyncMenu
+            pricingStatus={overview?.pricingStatus}
+            indexedAt={overview?.indexedAt}
+            indexDurationMs={overview?.indexDurationMs}
+            connected={connected}
+            refreshingPrices={data.refreshingPrices}
+            reindexing={data.reindexing}
+            onRefreshPrices={data.handleRefreshPrices}
+            onReindex={data.handleReindex}
+          />
         </div>
       </header>
-
-      <FilterBar
-        datePreset={datePreset}
-        onDatePresetChange={(next) => {
-          setDatePreset(next);
-          setOffset(0);
-        }}
-        surface={surface}
-        surfaceOptions={surfaceOptions}
-        onSurfaceChange={(next) => {
-          setSurface(next);
-          setOffset(0);
-        }}
-        model={model}
-        availableModels={overview?.availableModels ?? []}
-        onModelChange={(next) => {
-          setModel(next);
-          setOffset(0);
-        }}
-        projectId={projectId}
-        availableProjects={overview?.availableProjects ?? []}
-        onProjectIdChange={(next) => {
-          setProjectId(next);
-          setOffset(0);
-        }}
-        searchInput={searchInput}
-        onSearchInputChange={setSearchInput}
-        onClearSearch={() => {
-          setSearchInput('');
-          setDebouncedSearch('');
-        }}
-        includeSubagents={includeSubagents}
-        onIncludeSubagentsChange={(checked) => {
-          setIncludeSubagents(checked);
-          setOffset(0);
-        }}
-        includeSideQuestions={includeSideQuestions}
-        onIncludeSideQuestionsChange={(checked) => {
-          setIncludeSideQuestions(checked);
-          setOffset(0);
-        }}
-        hasErrors={hasErrors}
-        onHasErrorsChange={(checked) => {
-          setHasErrors(checked);
-          setOffset(0);
-        }}
-        onlyUnread={onlyUnread}
-        onOnlyUnreadChange={(checked) => {
-          setOnlyUnread(checked);
-          setOffset(0);
-        }}
-        hasActiveFilters={hasActiveFilters}
-        onClearFilters={clearFilters}
-        showRefreshDot={Boolean(data.anyRefreshing && overview)}
-      />
 
       {data.error && (
         <div className="banner banner-danger" role="alert">
@@ -348,6 +209,34 @@ export function App() {
         </button>
       </nav>
 
+      {filterMode !== 'none' && (
+        <ScopeBar
+          mode={filterMode}
+          surface={filters.values.surface}
+          surfaceOptions={surfaceOptions}
+          onSurfaceChange={filters.setSurface}
+          model={filters.values.model}
+          availableModels={overview?.availableModels ?? []}
+          onModelChange={filters.setModel}
+          hideModelSelect={tab === 'overview'}
+          projectId={filters.values.projectId}
+          availableProjects={overview?.availableProjects ?? []}
+          onProjectIdChange={filters.setProjectId}
+          searchInput={filters.searchInput}
+          onSearchInputChange={filters.setSearchInput}
+          onClearSearch={filters.clearSearch}
+          includeSubagents={filters.values.includeSubagents}
+          includeSideQuestions={filters.values.includeSideQuestions}
+          hasErrors={filters.values.hasErrors}
+          onlyUnread={filters.values.onlyUnread}
+          onToggleChange={filters.setToggle}
+          advancedCount={filters.advancedCount}
+          hasActiveFilters={filters.hasActiveFilters}
+          onClearFilters={filters.clearAll}
+          showRefreshDot={Boolean(data.anyRefreshing && overview)}
+        />
+      )}
+
       {tab === 'overview' && (
         <OverviewTab
           overview={overview}
@@ -355,15 +244,10 @@ export function App() {
           totalTok={totalTok}
           unpricedTok={unpricedTok}
           realUnpricedModels={realUnpricedModels}
-          chartMetric={chartMetric}
-          onChartMetricChange={setChartMetric}
-          selectedModel={model}
-          onToggleModel={(m) => {
-            setModel((prev) => (prev === m ? '' : m));
-            setOffset(0);
-          }}
-          hasActiveFilters={hasActiveFilters}
-          onClearFilters={clearFilters}
+          selectedModel={filters.values.model}
+          onToggleModel={filters.toggleModel}
+          hasActiveFilters={filters.hasActiveFilters}
+          onClearFilters={filters.clearAll}
           onOpenPricing={() => setTab('pricing')}
         />
       )}
@@ -373,8 +257,8 @@ export function App() {
           data={data.projectsData}
           loading={data.projectsLoading}
           onSelectProject={data.openProjectDetail}
-          hasActiveFilters={hasActiveFilters}
-          onClearFilters={clearFilters}
+          hasActiveFilters={filters.hasActiveFilters}
+          onClearFilters={filters.clearAll}
         />
       )}
 
@@ -387,8 +271,8 @@ export function App() {
           onSortChange={handleSortChange}
           onPageChange={setOffset}
           onSelectSession={data.openSessionDetail}
-          hasActiveFilters={hasActiveFilters}
-          onClearFilters={clearFilters}
+          hasActiveFilters={filters.hasActiveFilters}
+          onClearFilters={filters.clearAll}
         />
       )}
 
@@ -405,6 +289,8 @@ export function App() {
         (overview ? (
           <PricingTab
             pricingStatus={overview.pricingStatus}
+            refreshingPrices={data.refreshingPrices}
+            onRefreshPrices={data.handleRefreshPrices}
             onSaveOverride={data.handleSaveOverride}
             onExportReport={data.handleExportReport}
           />
